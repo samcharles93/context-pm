@@ -62,3 +62,38 @@ export async function testProvider(providerName: string): Promise<ProviderTestRe
 	}
 	return response.data!;
 }
+
+/**
+ * Determine if settings are ready for analysis and general app use.
+ * Criteria:
+ * - default_provider is set
+ * - if default_provider is 'ollama': ollama_base_url is provided
+ * - if default_provider requires api key: llm_providers[default_provider] exists
+ * - default_model is set and included in testResults for the default provider
+ */
+export function isSettingsReady(
+	settings: UserSettings | null | undefined,
+	testResults: Record<string, { available: boolean; models: string[] }>
+): boolean {
+	if (!settings) return false;
+
+	const provider = settings.default_provider;
+	if (!provider) return false;
+
+	// Provider-specific credential checks
+	if (provider === 'ollama') {
+		if (!settings.ollama_base_url || settings.ollama_base_url.trim() === '') return false;
+	} else {
+		const key = settings.llm_providers?.[provider];
+		if (!key || key.trim() === '') return false;
+	}
+
+	// Model check
+	if (!settings.default_model || settings.default_model.trim() === '') return false;
+
+	const result = testResults[provider];
+	if (!result || !result.available) return false;
+
+	// Ensure chosen model is available
+	return Array.isArray(result.models) && result.models.includes(settings.default_model);
+}

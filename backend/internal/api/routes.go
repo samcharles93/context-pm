@@ -6,10 +6,12 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/samcharles93/context-pm/internal/adapters/database/postgres"
 	"github.com/samcharles93/context-pm/internal/adapters/llm"
 	"github.com/samcharles93/context-pm/internal/api/handlers"
 	"github.com/samcharles93/context-pm/internal/api/middleware"
 	"github.com/samcharles93/context-pm/internal/config"
+	"github.com/samcharles93/context-pm/internal/core/services"
 	"github.com/samcharles93/context-pm/internal/logger"
 )
 
@@ -45,13 +47,26 @@ func NewRouter(cfg *config.Config, db *sql.DB, logger *logger.Logger) *Router {
 	openrouterProvider := llm.NewOpenRouterProvider("")
 	llmClient.RegisterProvider(openrouterProvider)
 
+	// Initialize repositories
+	projectRepo := postgres.NewProjectRepo(db)
+	storyRepo := postgres.NewStoryRepo(db)
+	vectorRepo := postgres.NewVectorRepo(db)
+
+	// Initialize services
+	projectSvc := services.NewProjectService(projectRepo)
+	storySvc := services.NewStoryService(storyRepo)
+	_ = vectorRepo // reserved for vectorSvc wiring in future usage
+	vectorSvc := services.NewVectorService(vectorRepo)
+	_ = vectorSvc
+
 	r := &Router{
-		config:          cfg,
-		db:              db,
-		logger:          logger,
-		mux:             http.NewServeMux(),
-		projectHandler:  handlers.NewProjectHandler(cfg, db, logger),
-		storyHandler:    handlers.NewStoryHandler(cfg, db, logger),
+		config: cfg,
+		db:     db,
+		logger: logger,
+		mux:    http.NewServeMux(),
+
+		projectHandler:  handlers.NewProjectHandler(cfg, projectSvc, logger),
+		storyHandler:    handlers.NewStoryHandler(cfg, storySvc, logger),
 		llmHandler:      handlers.NewLLMHandler(cfg, db, logger),
 		analysisHandler: handlers.NewAnalysisHandler(cfg, db, logger),
 		settingsHandler: handlers.NewSettingsHandler(cfg, db, logger, llmClient),
