@@ -5,17 +5,16 @@ import (
 	"net/http"
 
 	"github.com/samcharles93/context-pm/internal/config"
-
-	"github.com/sirupsen/logrus"
+	"github.com/samcharles93/context-pm/internal/logger"
 )
 
 type StoryHandler struct {
 	config *config.Config
 	db     *sql.DB
-	logger *logrus.Logger
+	logger *logger.Logger
 }
 
-func NewStoryHandler(cfg *config.Config, db *sql.DB, logger *logrus.Logger) *StoryHandler {
+func NewStoryHandler(cfg *config.Config, db *sql.DB, logger *logger.Logger) *StoryHandler {
 	return &StoryHandler{
 		config: cfg,
 		db:     db,

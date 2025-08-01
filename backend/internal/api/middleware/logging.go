@@ -4,13 +4,13 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/sirupsen/logrus"
+	"github.com/samcharles93/context-pm/internal/logger"
 )
 
-func LoggingMiddleware(logger *logrus.Logger) func(http.Handler) http.Handler {
+func LoggingMiddleware(logger *logger.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			logger.WithFields(map[string]interface{}{
+			logger.WithFields(map[string]any{
 				"method": req.Method,
 				"path":   req.URL.Path,
 				"ip":     GetClientIP(req),

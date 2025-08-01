@@ -40,29 +40,29 @@ const (
 )
 
 type Story struct {
-	ID                     uuid.UUID        `json:"id" db:"id"`
-	ProjectID              uuid.UUID        `json:"project_id" db:"project_id"`
-	Title                  string           `json:"title" db:"title"`
-	Description            *string          `json:"description" db:"description"`
-	StoryType              StoryType        `json:"story_type" db:"story_type"`
-	Priority               StoryPriority    `json:"priority" db:"priority"`
-	Status                 StoryStatus      `json:"status" db:"status"`
-	ContextFingerprint     *string          `json:"context_fingerprint" db:"context_fingerprint"`
-	Embedding              *pgvector.Vector `json:"embedding" db:"embedding"`
-	EffortEstimate         *int             `json:"effort_estimate" db:"effort_estimate"`
-	ConfidenceScore        float64          `json:"confidence_score" db:"confidence_score"`
-	ParentStoryID          *uuid.UUID       `json:"parent_story_id" db:"parent_story_id"`
-	EpicID                 *uuid.UUID       `json:"epic_id" db:"epic_id"`
-	CreatedAt              time.Time        `json:"created_at" db:"created_at"`
-	UpdatedAt              time.Time        `json:"updated_at" db:"updated_at"`
-	StartedAt              *time.Time       `json:"started_at" db:"started_at"`
-	CompletedAt            *time.Time       `json:"completed_at" db:"completed_at"`
-	EstimatedHours         *float64         `json:"estimated_hours" db:"estimated_hours"`
-	ActualHours            *float64         `json:"actual_hours" db:"actual_hours"`
-	GeneratedByLLM         bool             `json:"generated_by_llm" db:"generated_by_llm"`
-	LLMProvider            *string          `json:"llm_provider" db:"llm_provider"`
-	GenerationPromptHash   *string          `json:"generation_prompt_hash" db:"generation_prompt_hash"`
-	Tags                   []string         `json:"tags" db:"tags"`
+	ID                   uuid.UUID        `json:"id" db:"id"`
+	ProjectID            uuid.UUID        `json:"project_id" db:"project_id"`
+	Title                string           `json:"title" db:"title"`
+	Description          *string          `json:"description" db:"description"`
+	StoryType            StoryType        `json:"story_type" db:"story_type"`
+	Priority             StoryPriority    `json:"priority" db:"priority"`
+	Status               StoryStatus      `json:"status" db:"status"`
+	ContextFingerprint   *string          `json:"context_fingerprint" db:"context_fingerprint"`
+	Embedding            *pgvector.Vector `json:"embedding" db:"embedding"`
+	EffortEstimate       *int             `json:"effort_estimate" db:"effort_estimate"`
+	ConfidenceScore      float64          `json:"confidence_score" db:"confidence_score"`
+	ParentStoryID        *uuid.UUID       `json:"parent_story_id" db:"parent_story_id"`
+	EpicID               *uuid.UUID       `json:"epic_id" db:"epic_id"`
+	CreatedAt            time.Time        `json:"created_at" db:"created_at"`
+	UpdatedAt            time.Time        `json:"updated_at" db:"updated_at"`
+	StartedAt            *time.Time       `json:"started_at" db:"started_at"`
+	CompletedAt          *time.Time       `json:"completed_at" db:"completed_at"`
+	EstimatedHours       *float64         `json:"estimated_hours" db:"estimated_hours"`
+	ActualHours          *float64         `json:"actual_hours" db:"actual_hours"`
+	GeneratedByLLM       bool             `json:"generated_by_llm" db:"generated_by_llm"`
+	LLMProvider          *string          `json:"llm_provider" db:"llm_provider"`
+	GenerationPromptHash *string          `json:"generation_prompt_hash" db:"generation_prompt_hash"`
+	Tags                 []string         `json:"tags" db:"tags"`
 }
 
 type RelationshipType string

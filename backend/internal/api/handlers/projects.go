@@ -5,17 +5,16 @@ import (
 	"net/http"
 
 	"github.com/samcharles93/context-pm/internal/config"
-
-	"github.com/sirupsen/logrus"
+	"github.com/samcharles93/context-pm/internal/logger"
 )
 
 type ProjectHandler struct {
 	config *config.Config
 	db     *sql.DB
-	logger *logrus.Logger
+	logger *logger.Logger
 }
 
-func NewProjectHandler(cfg *config.Config, db *sql.DB, logger *logrus.Logger) *ProjectHandler {
+func NewProjectHandler(cfg *config.Config, db *sql.DB, logger *logger.Logger) *ProjectHandler {
 	return &ProjectHandler{
 		config: cfg,
 		db:     db,

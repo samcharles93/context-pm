@@ -5,17 +5,16 @@ import (
 	"net/http"
 
 	"github.com/samcharles93/context-pm/internal/config"
-
-	"github.com/sirupsen/logrus"
+	"github.com/samcharles93/context-pm/internal/logger"
 )
 
 type AnalysisHandler struct {
 	config *config.Config
 	db     *sql.DB
-	logger *logrus.Logger
+	logger *logger.Logger
 }
 
-func NewAnalysisHandler(cfg *config.Config, db *sql.DB, logger *logrus.Logger) *AnalysisHandler {
+func NewAnalysisHandler(cfg *config.Config, db *sql.DB, logger *logger.Logger) *AnalysisHandler {
 	return &AnalysisHandler{
 		config: cfg,
 		db:     db,
