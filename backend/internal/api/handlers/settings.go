@@ -8,14 +8,13 @@ import (
 	"github.com/samcharles93/context-pm/internal/adapters/llm"
 	"github.com/samcharles93/context-pm/internal/config"
 	"github.com/samcharles93/context-pm/internal/core/domain"
-
-	"github.com/sirupsen/logrus"
+	"github.com/samcharles93/context-pm/internal/logger"
 )
 
 type SettingsHandler struct {
 	config    *config.Config
 	db        *sql.DB
-	logger    *logrus.Logger
+	logger    *logger.Logger
 	llmClient *llm.Client
 }
 
@@ -27,14 +26,14 @@ type UpdateSettingsRequest struct {
 }
 
 type ProviderInfo struct {
-	Name           string   `json:"name"`
-	IsAvailable    bool     `json:"is_available"`
+	Name            string   `json:"name"`
+	IsAvailable     bool     `json:"is_available"`
 	SupportedModels []string `json:"supported_models,omitempty"`
-	RequiresAPIKey bool     `json:"requires_api_key"`
-	ConfigFields   []string `json:"config_fields,omitempty"`
+	RequiresAPIKey  bool     `json:"requires_api_key"`
+	ConfigFields    []string `json:"config_fields,omitempty"`
 }
 
-func NewSettingsHandler(cfg *config.Config, db *sql.DB, logger *logrus.Logger, llmClient *llm.Client) *SettingsHandler {
+func NewSettingsHandler(cfg *config.Config, db *sql.DB, logger *logger.Logger, llmClient *llm.Client) *SettingsHandler {
 	return &SettingsHandler{
 		config:    cfg,
 		db:        db,
@@ -68,14 +67,14 @@ func (h *SettingsHandler) GetSettings(w http.ResponseWriter, req *http.Request) 
 			writeError(w, http.StatusNotFound, "Settings not found")
 			return
 		}
-		h.logger.WithError(err).Error("Failed to fetch settings")
+		h.logger.Error("Failed to fetch settings", map[string]any{"error": err.Error()})
 		writeError(w, http.StatusInternalServerError, "Failed to fetch settings")
 		return
 	}
 
 	// Parse JSON providers
 	if err := json.Unmarshal([]byte(llmProvidersJSON), &settings.LLMProviders); err != nil {
-		h.logger.WithError(err).Error("Failed to parse LLM providers JSON")
+		h.logger.Error("Failed to parse LLM providers JSON", map[string]any{"error": err.Error()})
 		settings.LLMProviders = make(map[string]string)
 	}
 
@@ -120,7 +119,7 @@ func (h *SettingsHandler) UpdateSettings(w http.ResponseWriter, req *http.Reques
 
 	providersJSON, err := json.Marshal(updateReq.LLMProviders)
 	if err != nil {
-		h.logger.WithError(err).Error("Failed to marshal LLM providers")
+		h.logger.Error("Failed to marshal LLM providers", map[string]any{"error": err.Error()})
 		writeError(w, http.StatusInternalServerError, "Failed to process settings")
 		return
 	}
@@ -139,10 +138,10 @@ func (h *SettingsHandler) UpdateSettings(w http.ResponseWriter, req *http.Reques
 	var settings domain.UserSettings
 	var llmProvidersJSON string
 
-	err = h.db.QueryRow(query, 
-		string(providersJSON), 
-		updateReq.DefaultProvider, 
-		updateReq.DefaultModel, 
+	err = h.db.QueryRow(query,
+		string(providersJSON),
+		updateReq.DefaultProvider,
+		updateReq.DefaultModel,
 		updateReq.OllamaBaseURL,
 	).Scan(
 		&settings.ID,
@@ -155,20 +154,20 @@ func (h *SettingsHandler) UpdateSettings(w http.ResponseWriter, req *http.Reques
 	)
 
 	if err != nil {
-		h.logger.WithError(err).Error("Failed to update settings")
+		h.logger.Error("Failed to update settings", map[string]any{"error": err.Error()})
 		writeError(w, http.StatusInternalServerError, "Failed to update settings")
 		return
 	}
 
 	// Parse JSON providers
 	if err := json.Unmarshal([]byte(llmProvidersJSON), &settings.LLMProviders); err != nil {
-		h.logger.WithError(err).Error("Failed to parse LLM providers JSON")
+		h.logger.Error("Failed to parse LLM providers JSON", map[string]any{"error": err.Error()})
 		settings.LLMProviders = make(map[string]string)
 	}
 
 	// Update provider settings in the LLM client
 	if err := h.llmClient.UpdateProviderSettings(updateReq.LLMProviders, updateReq.OllamaBaseURL); err != nil {
-		h.logger.WithError(err).Error("Failed to update provider settings")
+		h.logger.Error("Failed to update provider settings", map[string]any{"error": err.Error()})
 		writeError(w, http.StatusInternalServerError, "Failed to update provider settings")
 		return
 	}
@@ -181,17 +180,24 @@ func (h *SettingsHandler) GetProviders(w http.ResponseWriter, req *http.Request)
 
 	// Get all registered providers
 	allProviders := h.llmClient.ListAllProviders()
-	
+
 	for _, providerName := range allProviders {
 		provider, err := h.llmClient.GetProvider(providerName)
 		if err != nil {
 			continue
 		}
 
+		if err := provider.IsAvailable(req.Context()); err != nil {
+			// Skip unavailable providers
+			continue
+		}
+
+		isAvailable := true
+
 		info := ProviderInfo{
-			Name:         providerName,
-			IsAvailable:  provider.IsAvailable(req.Context()),
-			RequiresAPIKey: providerName != "ollama", // Only Ollama doesn't require API key
+			Name:           providerName,
+			IsAvailable:    isAvailable,
+			RequiresAPIKey: providerName != "ollama",
 		}
 
 		if info.IsAvailable {
@@ -231,17 +237,19 @@ func (h *SettingsHandler) TestProvider(w http.ResponseWriter, req *http.Request)
 		return
 	}
 
-	isAvailable := provider.IsAvailable(req.Context())
-	var models []string
-	
-	if isAvailable {
-		models = provider.SupportedModels()
+	var isAvailable bool
+	if err := provider.IsAvailable(req.Context()); err != nil {
+		isAvailable = false
+	} else {
+		isAvailable = true
 	}
 
+	models := provider.SupportedModels()
+
 	response := map[string]interface{}{
-		"provider":    providerName,
-		"available":   isAvailable,
-		"models":     models,
+		"provider":  providerName,
+		"available": isAvailable,
+		"models":    models,
 	}
 
 	writeSuccess(w, response)
