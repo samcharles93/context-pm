@@ -10,14 +10,13 @@ import (
 	"github.com/samcharles93/context-pm/internal/api/handlers"
 	"github.com/samcharles93/context-pm/internal/api/middleware"
 	"github.com/samcharles93/context-pm/internal/config"
-
-	"github.com/sirupsen/logrus"
+	"github.com/samcharles93/context-pm/internal/logger"
 )
 
 type Router struct {
 	config *config.Config
 	db     *sql.DB
-	logger *logrus.Logger
+	logger *logger.Logger
 	mux    *http.ServeMux
 
 	// Handler instances
@@ -28,27 +27,24 @@ type Router struct {
 	settingsHandler *handlers.SettingsHandler
 }
 
-func NewRouter(cfg *config.Config, db *sql.DB, logger *logrus.Logger) *Router {
+func NewRouter(cfg *config.Config, db *sql.DB, logger *logger.Logger) *Router {
 	// Initialize LLM client with providers
 	llmClient := llm.NewClient()
-	
+
 	// Register Ollama provider
 	ollamaProvider := llm.NewOllamaProvider("http://localhost:11434")
 	llmClient.RegisterProvider(ollamaProvider)
-	
-	// Register other providers (they'll be configured with API keys later)
-	openaiProvider := llm.NewOpenAIProvider("")
-	llmClient.RegisterProvider(openaiProvider)
-	
-	anthropicProvider := llm.NewAnthropicProvider("")
-	llmClient.RegisterProvider(anthropicProvider)
-	
-	geminiProvider := llm.NewGeminiProvider("")
-	llmClient.RegisterProvider(geminiProvider)
-	
+
+	// Register Gemini provider (will be configured with API key later)
+	geminiProvider, err := llm.NewGeminiProvider("")
+	if err == nil {
+		llmClient.RegisterProvider(geminiProvider)
+	}
+
+	// Register OpenRouter provider (will be configured with API key later)
 	openrouterProvider := llm.NewOpenRouterProvider("")
 	llmClient.RegisterProvider(openrouterProvider)
-	
+
 	r := &Router{
 		config:          cfg,
 		db:              db,
