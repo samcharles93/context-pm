@@ -1,12 +1,14 @@
 package llm
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/samcharles93/context-pm/internal/core/ports"
@@ -19,11 +21,12 @@ type OpenRouterProvider struct {
 }
 
 type OpenRouterRequest struct {
-	Model       string                    `json:"model"`
-	Messages    []OpenRouterMessage       `json:"messages"`
-	Temperature float64                   `json:"temperature,omitempty"`
-	MaxTokens   int                       `json:"max_tokens,omitempty"`
-	Metadata    OpenRouterMetadata        `json:"metadata,omitempty"`
+	Model       string              `json:"model"`
+	Messages    []OpenRouterMessage `json:"messages"`
+	Temperature float64             `json:"temperature,omitempty"`
+	MaxTokens   int                 `json:"max_tokens,omitempty"`
+	Stream      bool                `json:"stream"`
+	Metadata    OpenRouterMetadata  `json:"metadata,omitempty"`
 }
 
 type OpenRouterMessage struct {
@@ -36,18 +39,19 @@ type OpenRouterMetadata struct {
 }
 
 type OpenRouterResponse struct {
-	ID      string                `json:"id"`
-	Object  string                `json:"object"`
-	Created int64                 `json:"created"`
-	Model   string                `json:"model"`
-	Choices []OpenRouterChoice    `json:"choices"`
-	Usage   OpenRouterUsage       `json:"usage"`
+	ID      string             `json:"id"`
+	Object  string             `json:"object"`
+	Created int64              `json:"created"`
+	Model   string             `json:"model"`
+	Choices []OpenRouterChoice `json:"choices"`
+	Usage   OpenRouterUsage    `json:"usage"`
 }
 
 type OpenRouterChoice struct {
-	Index        int                 `json:"index"`
-	Message      OpenRouterMessage   `json:"message"`
-	FinishReason string              `json:"finish_reason"`
+	Index        int                `json:"index"`
+	Message      *OpenRouterMessage `json:"message,omitempty"`
+	Delta        *OpenRouterMessage `json:"delta,omitempty"`
+	FinishReason *string            `json:"finish_reason,omitempty"`
 }
 
 type OpenRouterUsage struct {
@@ -87,14 +91,14 @@ func (o *OpenRouterProvider) Name() string {
 	return "openrouter"
 }
 
-func (o *OpenRouterProvider) IsAvailable(ctx context.Context) bool {
+func (o *OpenRouterProvider) IsAvailable(ctx context.Context) error {
 	if o.apiKey == "" {
-		return false
+		return fmt.Errorf("missing API key")
 	}
 
 	req, err := http.NewRequestWithContext(ctx, "GET", o.baseURL+"/models", nil)
 	if err != nil {
-		return false
+		return fmt.Errorf("create request failed: %w", err)
 	}
 
 	req.Header.Set("Authorization", "Bearer "+o.apiKey)
@@ -102,18 +106,22 @@ func (o *OpenRouterProvider) IsAvailable(ctx context.Context) bool {
 
 	resp, err := o.httpClient.Do(req)
 	if err != nil {
-		return false
+		return fmt.Errorf("request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
-	return resp.StatusCode == http.StatusOK
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("openrouter not available: status %d: %s", resp.StatusCode, string(body))
+	}
+	return nil
 }
 
 func (o *OpenRouterProvider) SupportedModels() []string {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	if !o.IsAvailable(ctx) {
+	if err := o.IsAvailable(ctx); err != nil {
 		return []string{}
 	}
 
@@ -139,13 +147,13 @@ func (o *OpenRouterProvider) SupportedModels() []string {
 	// Return popular models or all models (OpenRouter has many)
 	supportedModels := []string{}
 	popularModels := map[string]bool{
-		"openai/gpt-4o":                    true,
-		"openai/gpt-4o-mini":               true,
-		"anthropic/claude-3.5-sonnet":      true,
-		"anthropic/claude-3-haiku":         true,
-		"google/gemini-pro-1.5":            true,
+		"openai/gpt-4o":                     true,
+		"openai/gpt-4o-mini":                true,
+		"anthropic/claude-3.5-sonnet":       true,
+		"anthropic/claude-3-haiku":          true,
+		"google/gemini-pro-1.5":             true,
 		"meta-llama/llama-3.1-70b-instruct": true,
-		"mistralai/mixtral-8x7b-instruct":  true,
+		"mistralai/mixtral-8x7b-instruct":   true,
 	}
 
 	for _, model := range modelsResp.Data {
@@ -172,6 +180,7 @@ func (o *OpenRouterProvider) GenerateResponse(ctx context.Context, req *ports.LL
 		},
 		Temperature: req.Temperature,
 		MaxTokens:   req.MaxTokens,
+		Stream:      true,
 		Metadata: OpenRouterMetadata{
 			AppName: "Context PM",
 		},
@@ -189,7 +198,7 @@ func (o *OpenRouterProvider) GenerateResponse(ctx context.Context, req *ports.LL
 
 	httpReq.Header.Set("Authorization", "Bearer "+o.apiKey)
 	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("HTTP-Referer", "https://context-pm.app") // Required by OpenRouter
+	httpReq.Header.Set("HTTP-Referer", "https://context-pm.app")
 	httpReq.Header.Set("X-Title", "Context PM")
 
 	resp, err := o.httpClient.Do(httpReq)
@@ -203,38 +212,83 @@ func (o *OpenRouterProvider) GenerateResponse(ctx context.Context, req *ports.LL
 		return nil, fmt.Errorf("OpenRouter API error %d: %s", resp.StatusCode, string(body))
 	}
 
-	var openrouterResp OpenRouterResponse
-	if err := json.NewDecoder(resp.Body).Decode(&openrouterResp); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	// Handle streaming response
+	return o.handleStreamingResponse(ctx, resp, req)
+}
+
+func (o *OpenRouterProvider) handleStreamingResponse(ctx context.Context, resp *http.Response, req *ports.LLMRequest) (*ports.LLMResponse, error) {
+	var fullContent strings.Builder
+	var totalTokens int
+	var modelName string
+
+	scanner := bufio.NewScanner(resp.Body)
+	for scanner.Scan() {
+		line := scanner.Text()
+		line = strings.TrimSpace(line)
+
+		// Skip empty lines and comments
+		if line == "" || strings.HasPrefix(line, ":") {
+			continue
+		}
+
+		// Process SSE data lines
+		if strings.HasPrefix(line, "data: ") {
+			data := strings.TrimPrefix(line, "data: ")
+			if data == "[DONE]" {
+				break
+			}
+
+			var streamResp OpenRouterResponse
+			if err := json.Unmarshal([]byte(data), &streamResp); err != nil {
+				continue // Skip malformed JSON
+			}
+
+			if len(streamResp.Choices) > 0 {
+				choice := streamResp.Choices[0]
+				if choice.Delta != nil && choice.Delta.Content != "" {
+					fullContent.WriteString(choice.Delta.Content)
+				}
+
+				// Update model name and token usage
+				if streamResp.Model != "" {
+					modelName = streamResp.Model
+				}
+				if streamResp.Usage.TotalTokens > 0 {
+					totalTokens = streamResp.Usage.TotalTokens
+				}
+			}
+		}
 	}
 
-	if len(openrouterResp.Choices) == 0 {
-		return nil, fmt.Errorf("no choices returned from OpenRouter")
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("error reading streaming response: %w", err)
 	}
+
+	cost, _ := o.EstimateCost(ctx, req)
 
 	return &ports.LLMResponse{
-		Content:      openrouterResp.Choices[0].Message.Content,
-		TokensUsed:   openrouterResp.Usage.TotalTokens,
-		CostEstimate: o.EstimateCost(req),
-		Model:        openrouterResp.Model,
+		Content:      fullContent.String(),
+		TokensUsed:   totalTokens,
+		CostEstimate: cost,
+		Model:        modelName,
 		Provider:     "openrouter",
 	}, nil
 }
 
-func (o *OpenRouterProvider) EstimateCost(req *ports.LLMRequest) float64 {
+func (o *OpenRouterProvider) EstimateCost(ctx context.Context, req *ports.LLMRequest) (float64, error) {
 	// OpenRouter pricing varies by model - these are rough estimates
 	// In practice, you'd want to fetch real-time pricing from their API
-	costPer1KTokens := map[string]float64{
-		"openai/gpt-4o":                    0.005,  // $5 per 1M tokens
-		"openai/gpt-4o-mini":               0.0015, // $1.50 per 1M tokens
-		"anthropic/claude-3.5-sonnet":      0.003,  // $3 per 1M input tokens
-		"anthropic/claude-3-haiku":         0.00025, // $0.25 per 1M input tokens
-		"google/gemini-pro-1.5":            0.00125, // $1.25 per 1M tokens
+	costPer1MTokens := map[string]float64{
+		"openai/gpt-4o":                     0.005,   // $5 per 1M tokens
+		"openai/gpt-4o-mini":                0.0015,  // $1.50 per 1M tokens
+		"anthropic/claude-3.5-sonnet":       0.003,   // $3 per 1M input tokens
+		"anthropic/claude-3-haiku":          0.00025, // $0.25 per 1M input tokens
+		"google/gemini-pro-1.5":             0.00125, // $1.25 per 1M tokens
 		"meta-llama/llama-3.1-70b-instruct": 0.0009,  // $0.90 per 1M tokens
-		"mistralai/mixtral-8x7b-instruct":  0.0006,  // $0.60 per 1M tokens
+		"mistralai/mixtral-8x7b-instruct":   0.0006,  // $0.60 per 1M tokens
 	}
 
-	rate, exists := costPer1KTokens[req.Model]
+	rate, exists := costPer1MTokens[req.Model]
 	if !exists {
 		rate = 0.002 // Default fallback
 	}
@@ -242,12 +296,12 @@ func (o *OpenRouterProvider) EstimateCost(req *ports.LLMRequest) float64 {
 	// Rough token estimation: ~4 characters per token
 	estimatedTokens := float64(len(req.Prompt)) / 4.0
 	if req.MaxTokens > 0 {
-		estimatedTokens += float64(req.MaxTokens) // Add expected completion tokens
+		estimatedTokens += float64(req.MaxTokens)
 	} else {
-		estimatedTokens += 100 // Default completion estimate
+		estimatedTokens += 100
 	}
 
-	return (estimatedTokens / 1000.0) * rate
+	return (estimatedTokens / 1000.0) * rate, nil
 }
 
 func (o *OpenRouterProvider) SetAPIKey(apiKey string) {

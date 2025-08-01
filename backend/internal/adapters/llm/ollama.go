@@ -59,26 +59,30 @@ func (o *OllamaProvider) Name() string {
 	return "ollama"
 }
 
-func (o *OllamaProvider) IsAvailable(ctx context.Context) bool {
+func (o *OllamaProvider) IsAvailable(ctx context.Context) error {
 	req, err := http.NewRequestWithContext(ctx, "GET", o.baseURL+"/api/tags", nil)
 	if err != nil {
-		return false
+		return fmt.Errorf("create request failed: %w", err)
 	}
 
 	resp, err := o.httpClient.Do(req)
 	if err != nil {
-		return false
+		return fmt.Errorf("request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
-	return resp.StatusCode == http.StatusOK
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("ollama not available: status %d: %s", resp.StatusCode, string(body))
+	}
+	return nil
 }
 
 func (o *OllamaProvider) SupportedModels() []string {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	if !o.IsAvailable(ctx) {
+	if err := o.IsAvailable(ctx); err != nil {
 		return []string{}
 	}
 
@@ -150,8 +154,8 @@ func (o *OllamaProvider) GenerateResponse(ctx context.Context, req *ports.LLMReq
 	}, nil
 }
 
-func (o *OllamaProvider) EstimateCost(req *ports.LLMRequest) float64 {
-	return 0.0 // Ollama is free
+func (o *OllamaProvider) EstimateCost(ctx context.Context, req *ports.LLMRequest) (float64, error) {
+	return 0.0, nil // Ollama is free
 }
 
 func (o *OllamaProvider) SetBaseURL(baseURL string) {
@@ -182,9 +186,18 @@ func (o *OllamaProvider) ValidateURL(baseURL string) error {
 	defer cancel()
 
 	tempProvider := NewOllamaProvider(baseURL)
-	if !tempProvider.IsAvailable(ctx) {
-		return fmt.Errorf("unable to connect to Ollama at %s", baseURL)
+	if err := tempProvider.IsAvailable(ctx); err != nil {
+		return fmt.Errorf("unable to connect to Ollama at %s: %w", baseURL, err)
 	}
 
 	return nil
+}
+
+func (o *OllamaProvider) SetAPIKey(apiKey string) {
+	// Ollama doesn't use API keys, but we need this for the interface
+}
+
+func (o *OllamaProvider) GetAPIKey() string {
+	// Ollama doesn't use API keys
+	return ""
 }
