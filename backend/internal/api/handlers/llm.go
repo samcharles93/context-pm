@@ -5,17 +5,16 @@ import (
 	"net/http"
 
 	"github.com/samcharles93/context-pm/internal/config"
-
-	"github.com/sirupsen/logrus"
+	"github.com/samcharles93/context-pm/internal/logger"
 )
 
 type LLMHandler struct {
 	config *config.Config
 	db     *sql.DB
-	logger *logrus.Logger
+	logger *logger.Logger
 }
 
-func NewLLMHandler(cfg *config.Config, db *sql.DB, logger *logrus.Logger) *LLMHandler {
+func NewLLMHandler(cfg *config.Config, db *sql.DB, logger *logger.Logger) *LLMHandler {
 	return &LLMHandler{
 		config: cfg,
 		db:     db,
@@ -24,8 +23,8 @@ func NewLLMHandler(cfg *config.Config, db *sql.DB, logger *logrus.Logger) *LLMHa
 }
 
 func (h *LLMHandler) GenerateStories(w http.ResponseWriter, req *http.Request) {
-	projectId := req.PathValue("projectId")
-	if projectId == "" {
+	projectID := req.PathValue("projectId")
+	if projectID == "" {
 		writeError(w, http.StatusBadRequest, "Project ID required")
 		return
 	}
@@ -36,8 +35,8 @@ func (h *LLMHandler) GenerateStories(w http.ResponseWriter, req *http.Request) {
 }
 
 func (h *LLMHandler) AnalyzeCodeContext(w http.ResponseWriter, req *http.Request) {
-	projectId := req.PathValue("projectId")
-	if projectId == "" {
+	projectID := req.PathValue("projectId")
+	if projectID == "" {
 		writeError(w, http.StatusBadRequest, "Project ID required")
 		return
 	}
@@ -48,10 +47,10 @@ func (h *LLMHandler) AnalyzeCodeContext(w http.ResponseWriter, req *http.Request
 }
 
 func (h *LLMHandler) EstimateEffort(w http.ResponseWriter, req *http.Request) {
-	projectId := req.PathValue("projectId")
-	storyId := req.PathValue("storyId")
+	projectID := req.PathValue("projectId")
+	storyID := req.PathValue("storyId")
 
-	if projectId == "" || storyId == "" {
+	if projectID == "" || storyID == "" {
 		writeError(w, http.StatusBadRequest, "Project ID and Story ID required")
 		return
 	}
@@ -61,8 +60,8 @@ func (h *LLMHandler) EstimateEffort(w http.ResponseWriter, req *http.Request) {
 }
 
 func (h *LLMHandler) DetectRelationships(w http.ResponseWriter, req *http.Request) {
-	projectId := req.PathValue("projectId")
-	if projectId == "" {
+	projectID := req.PathValue("projectId")
+	if projectID == "" {
 		writeError(w, http.StatusBadRequest, "Project ID required")
 		return
 	}
@@ -83,8 +82,8 @@ func (h *LLMHandler) GetInteractionHistory(w http.ResponseWriter, req *http.Requ
 }
 
 func (h *LLMHandler) UpdateLLMSettings(w http.ResponseWriter, req *http.Request) {
-	projectId := req.PathValue("projectId")
-	if projectId == "" {
+	projectID := req.PathValue("projectId")
+	if projectID == "" {
 		writeError(w, http.StatusBadRequest, "Project ID required")
 		return
 	}
