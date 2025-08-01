@@ -32,13 +32,13 @@ func (c *Client) GetProvider(name string) (ports.LLMProvider, error) {
 func (c *Client) GetAvailableProviders() []string {
 	ctx := context.Background()
 	var available []string
-	
+
 	for name, provider := range c.providers {
-		if provider.IsAvailable(ctx) {
+		if err := provider.IsAvailable(ctx); err == nil {
 			available = append(available, name)
 		}
 	}
-	
+
 	return available
 }
 
@@ -51,23 +51,14 @@ func (c *Client) ListAllProviders() []string {
 }
 
 func (c *Client) UpdateProviderSettings(providerSettings map[string]string, ollamaBaseURL *string) error {
-	// Update API keys for each provider
+	// Update API keys for each provider using the interface
 	for providerName, apiKey := range providerSettings {
 		provider, exists := c.providers[providerName]
 		if !exists {
 			continue
 		}
-
-		switch p := provider.(type) {
-		case *OpenAIProvider:
-			p.SetAPIKey(apiKey)
-		case *AnthropicProvider:
-			p.SetAPIKey(apiKey)
-		case *GeminiProvider:
-			p.SetAPIKey(apiKey)
-		case *OpenRouterProvider:
-			p.SetAPIKey(apiKey)
-		}
+		// All providers expose SetAPIKey via the interface
+		provider.SetAPIKey(apiKey)
 	}
 
 	// Update Ollama base URL if provided
