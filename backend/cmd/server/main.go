@@ -14,8 +14,7 @@ import (
 	"github.com/samcharles93/context-pm/internal/adapters/database/postgres"
 	"github.com/samcharles93/context-pm/internal/api"
 	"github.com/samcharles93/context-pm/internal/config"
-
-	"github.com/sirupsen/logrus"
+	"github.com/samcharles93/context-pm/internal/logger"
 )
 
 func main() {
@@ -25,20 +24,16 @@ func main() {
 		log.Fatalf("Failed to load configuration: %v", err)
 	}
 
-	// Setup logger
-	logger := logrus.New()
+	// Setup project logger wrapper using internal logger.NewLogger(level, filePath)
+	level := "info"
 	if cfg.IsDevelopment {
-		logger.SetLevel(logrus.DebugLevel)
-		logger.SetFormatter(&logrus.TextFormatter{
-			FullTimestamp: true,
-			ForceColors:   true,
-		})
-	} else {
-		logger.SetLevel(logrus.InfoLevel)
-		logger.SetFormatter(&logrus.JSONFormatter{})
+		level = "debug"
 	}
-
-	logger.WithFields(logrus.Fields{
+	appLogger, err := logger.NewLogger(level, "")
+	if err != nil {
+		log.Fatalf("Failed to init logger: %v", err)
+	}
+	_ = appLogger.Info("Starting Context PM server", map[string]any{
 		"port": cfg.Port,
 		"environment": func() string {
 			if cfg.IsDevelopment {
@@ -46,27 +41,27 @@ func main() {
 			}
 			return "production"
 		}(),
-	}).Info("Starting Context PM server")
+	})
 
 	// Initialize database
 	db, err := database.NewPostgresConnection(cfg.DatabaseURL)
 	if err != nil {
-		logger.Fatalf("Failed to connect to database: %v", err)
+		log.Fatalf("Failed to connect to database: %v", err)
 	}
 	defer db.Close()
 
 	// Run migrations
 	if err := postgres.RunMigrations(db); err != nil {
-		logger.Fatalf("Failed to run migrations: %v", err)
+		log.Fatalf("Failed to run migrations: %v", err)
 	}
 
-	logger.Info("Database connected and migrations completed")
+	_ = appLogger.Info("Database connected and migrations completed", nil)
 
 	// Initialize repositories and services
 	// TODO: We'll add these as we build them
 
 	// Setup API routes
-	router := api.NewRouter(cfg, db, logger)
+	router := api.NewRouter(cfg, db, appLogger)
 
 	// Create server
 	server := &http.Server{
@@ -79,9 +74,9 @@ func main() {
 
 	// Start server in goroutine
 	go func() {
-		logger.WithField("address", server.Addr).Info("Server starting")
+		_ = appLogger.Info("Server starting", map[string]any{"address": server.Addr})
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			logger.Fatalf("Server failed to start: %v", err)
+			log.Fatalf("Server failed to start: %v", err)
 		}
 	}()
 
@@ -90,15 +85,15 @@ func main() {
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
 
-	logger.Info("Server shutting down...")
+	_ = appLogger.Info("Server shutting down...", nil)
 
 	// Graceful shutdown with timeout
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
 	if err := server.Shutdown(ctx); err != nil {
-		logger.Fatalf("Server forced to shutdown: %v", err)
+		log.Fatalf("Server forced to shutdown: %v", err)
 	}
 
-	logger.Info("Server exited")
+	_ = appLogger.Info("Server exited", nil)
 }
