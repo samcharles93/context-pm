@@ -1,0 +1,158 @@
+@import "tailwindcss";
+
+/* Tailwind v4 CSS-based configuration */
+@theme {
+  /* Custom colour palette for the PM tool */
+  --color-primary-50: #f0f9ff;
+  --color-primary-100: #e0f2fe;
+  --color-primary-200: #bae6fd;
+  --color-primary-300: #7dd3fc;
+  --color-primary-400: #38bdf8;
+  --color-primary-500: #0ea5e9;
+  --color-primary-600: #0284c7;
+  --color-primary-700: #0369a1;
+  --color-primary-800: #075985;
+  --color-primary-900: #0c4a6e;
+
+  /* Context colours for different story types */
+  --color-context-feature: #10b981;
+  --color-context-bug: #ef4444;
+  --color-context-refactor: #f59e0b;
+  --color-context-exploration: #8b5cf6;
+  --color-context-chore: #6b7280;
+  --color-context-documentation: #06b6d4;
+
+  /* Status colours */
+  --color-status-discovered: #94a3b8;
+  --color-status-planned: #3b82f6;
+  --color-status-active: #10b981;
+  --color-status-blocked: #ef4444;
+  --color-status-review: #f59e0b;
+  --color-status-completed: #22c55e;
+  --color-status-obsolete: #6b7280;
+
+  /* Custom animations */
+  --animate-fade-in: fade-in 0.2s ease-in-out;
+  --animate-slide-up: slide-up 0.3s ease-out;
+  --animate-pulse-slow: pulse 3s ease-in-out infinite;
+
+  /* Font family */
+  --font-family-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+}
+
+/* Custom animations */
+@keyframes fade-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes slide-up {
+  0% { transform: translateY(10px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+/* Custom utility classes */
+@layer utilities {
+  .glass {
+    @apply bg-white/10 backdrop-blur-sm border border-white/20;
+  }
+  
+  .glass-dark {
+    @apply bg-black/10 backdrop-blur-sm border border-black/20;
+  }
+  
+  .story-card {
+    @apply bg-white rounded-lg shadow-sm border border-gray-200 p-4 hover:shadow-md transition-shadow duration-200;
+  }
+  
+  .story-card-feature {
+    @apply border-l-4 border-l-[color:var(--color-context-feature)];
+  }
+  
+  .story-card-bug {
+    @apply border-l-4 border-l-[color:var(--color-context-bug)];
+  }
+  
+  .story-card-refactor {
+    @apply border-l-4 border-l-[color:var(--color-context-refactor)];
+  }
+  
+  .story-card-exploration {
+    @apply border-l-4 border-l-[color:var(--color-context-exploration)];
+  }
+  
+  .story-card-chore {
+    @apply border-l-4 border-l-[color:var(--color-context-chore)];
+  }
+  
+  .story-card-documentation {
+    @apply border-l-4 border-l-[color:var(--color-context-documentation)];
+  }
+}
+
+/* Global styles */
+html {
+  font-feature-settings: 'cv11', 'ss01';
+  font-variation-settings: 'opsz' 32;
+}
+
+body {
+  @apply bg-gray-50 text-gray-900 antialiased;
+}
+
+/* Command palette styles */
+.command-palette {
+  @apply fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24;
+}
+
+.command-palette-backdrop {
+  @apply fixed inset-0 bg-black/50 backdrop-blur-sm;
+}
+
+.command-palette-content {
+  @apply relative bg-white rounded-lg shadow-xl border border-gray-200 w-full max-w-2xl max-h-96 overflow-hidden;
+}
+
+/* Story flow styles */
+.story-flow {
+  @apply grid gap-4 p-4;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+
+.story-column {
+  @apply bg-gray-100 rounded-lg p-4 min-h-96;
+}
+
+.story-column-header {
+  @apply font-semibold text-gray-700 mb-4 flex items-center justify-between;
+}
+
+/* Graph styles */
+.relationship-graph {
+  @apply w-full h-full;
+}
+
+.graph-node {
+  @apply cursor-pointer transition-all duration-200;
+}
+
+.graph-node:hover {
+  @apply scale-110;
+}
+
+.graph-edge {
+  @apply stroke-gray-300 stroke-2;
+}
+
+.graph-edge-blocks {
+  @apply stroke-red-400 stroke-2;
+}
+
+.graph-edge-enables {
+  @apply stroke-green-400 stroke-2;
+}
+
+.graph-edge-similar {
+  @apply stroke-blue-400 stroke-2;
+  stroke-dasharray: 5, 5;
+}

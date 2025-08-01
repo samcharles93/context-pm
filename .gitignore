@@ -1,0 +1,70 @@
+# Build artifacts
+context-pm
+/dist
+/build
+
+/.local
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+go.work
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# IDE and Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+
+# Docker
+.docker/
+
+# Local development
+/tmp
+/temp
+
+# Coverage reports
+coverage.txt
+*.cover
+*.coverprofile
+
+# Air (Go live reload)
+tmp/
+
+# Vendor directory (if using Go modules, this shouldn't be committed)
+/vendor/
