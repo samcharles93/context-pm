@@ -24,10 +24,12 @@ type LLMResponse struct {
 
 type LLMProvider interface {
 	Name() string
-	IsAvailable(ctx context.Context) bool
+	IsAvailable(ctx context.Context) error
 	SupportedModels() []string
 	GenerateResponse(ctx context.Context, req *LLMRequest) (*LLMResponse, error)
-	EstimateCost(req *LLMRequest) float64
+	EstimateCost(ctx context.Context, req *LLMRequest) (float64, error)
+	SetAPIKey(apiKey string)
+	GetAPIKey() string
 }
 
 type LLMService interface {
